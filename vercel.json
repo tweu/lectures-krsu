@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/items",
+      "destination": "/api/items.json"
+    },
+    {
+      "source": "/api/duplicates",
+      "destination": "/api/duplicates.json"
+    },
+    {
+      "source": "/api/previews",
+      "destination": "/api/previews.json"
+    },
+    {
+      "source": "/api/preview/:id",
+      "destination": "/api/preview/:id.json"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/files/(.*).sql",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/files/(.*).txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/files/(.*).pdf",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "inline"
+        }
+      ]
+    }
+  ]
+}

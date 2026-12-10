@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>База данных и РКП: учебный архив</title>
+  <meta name="description" content="Упорядоченный архив лекций, лабораторных работ, текстов, фотографий и программ из группы База данных и РКП с указанием источников.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к материалам</a>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Темы курса">
+      <div class="sidebar__head">
+        <a class="brand" href="./">База данных и РКП</a>
+        <span class="badge-count code" id="sidebar-total">0</span>
+        <button type="button" class="btn btn--ghost sidebar__close" id="sidebar-close" aria-label="Закрыть меню тем">Закрыть</button>
+      </div>
+
+      <nav class="nav-groups" aria-label="Навигация по разделам">
+        <div class="nav-quick" id="nav-quick">
+          <button type="button" class="nav-item is-active" data-nav="all">
+            <span>Все материалы</span>
+            <span class="nav-item__count code" id="nav-count-all">0</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="programs">
+            <span>Программы и софт</span>
+            <span class="nav-item__count code" id="nav-count-programs">0</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="duplicates">
+            <span>Отчёт о повторах</span>
+            <span class="nav-item__count code" id="nav-count-dupes">0</span>
+          </button>
+        </div>
+
+        <div class="nav-subjects" id="nav-subjects"></div>
+      </nav>
+
+      <div class="sidebar__source">
+        <div class="sidebar__source-label">Источник материалов</div>
+        <a class="item-link" href="https://t.me/+1MELxgEPJOUxNDAy" target="_blank" rel="noopener noreferrer">Telegram «База данных и РКП»</a>
+        <div class="sidebar__source-note">24 темы, без точных повторов</div>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <div class="main-col">
+      <header class="topbar">
+        <button type="button" class="btn btn--secondary mobile-menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="sidebar">Темы</button>
+
+        <form class="search" role="search" id="search-form">
+          <label class="visually-hidden" for="search-input">Поиск по файлам, текстам, темам и авторам</label>
+          <input id="search-input" class="input search__input" type="search" name="q" placeholder="Поиск: lab5.sql, курсоры, Троелсен, автор фото" autocomplete="off">
+          <button class="btn btn--secondary" type="submit">Найти</button>
+        </form>
+
+        <a class="btn btn--primary" href="https://t.me/predmetyy_bot" target="_blank" rel="noopener noreferrer">Бот в Telegram</a>
+      </header>
+
+      <main id="main" class="content">
+        <div class="content__head">
+          <div>
+            <h1 class="content__title" id="view-title">Все материалы</h1>
+            <p class="content__sub" id="view-subtitle">Упорядочено по предметам и темам из группы «База данных и РКП».</p>
+          </div>
+
+          <div class="content__controls" id="content-controls">
+            <label class="visually-hidden" for="sort-select">Сортировка</label>
+            <select id="sort-select" class="input select-sort">
+              <option value="order">По порядку тем</option>
+              <option value="newest">Сначала новые</option>
+              <option value="name">По названию</option>
+              <option value="size">По размеру</option>
+            </select>
+            <button type="button" class="btn btn--secondary" id="reset-filters-btn" hidden>Сбросить</button>
+          </div>
+        </div>
+
+        <div class="cat-pills" role="tablist" aria-label="Фильтр по типу" id="cat-pills">
+          <button type="button" class="pill is-active" role="tab" data-cat="all" aria-selected="true">Все <span class="pill__num code" data-cat-count="all">0</span></button>
+          <button type="button" class="pill" role="tab" data-cat="lecture" aria-selected="false" tabindex="-1">Лекции <span class="pill__num code" data-cat-count="lecture">0</span></button>
+          <button type="button" class="pill" role="tab" data-cat="lab" aria-selected="false" tabindex="-1">Лабы <span class="pill__num code" data-cat-count="lab">0</span></button>
+          <button type="button" class="pill" role="tab" data-cat="program" aria-selected="false" tabindex="-1">Программы <span class="pill__num code" data-cat-count="program">0</span></button>
+          <button type="button" class="pill" role="tab" data-cat="photo" aria-selected="false" tabindex="-1">Фото <span class="pill__num code" data-cat-count="photo">0</span></button>
+          <button type="button" class="pill" role="tab" data-cat="notes" aria-selected="false" tabindex="-1">Тексты и ссылки <span class="pill__num code" data-cat-count="notes">0</span></button>
+        </div>
+
+        <section id="state-loading" class="card-panel" aria-label="Загрузка каталога">
+          <div class="skeleton-line skeleton-line--lg"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+        </section>
+
+        <section id="state-error" class="card-panel state-box" hidden>
+          <h2>Не удалось загрузить каталог</h2>
+          <p>Локальный сервер не ответил. Проверьте, запущен ли study-hub.</p>
+          <button type="button" class="btn btn--secondary" id="retry-btn">Повторить загрузку</button>
+        </section>
+
+        <section id="state-empty" class="card-panel state-box" hidden>
+          <h2>Ничего не найдено</h2>
+          <p id="empty-reason">По текущим фильтрам материалов нет.</p>
+          <button type="button" class="btn btn--secondary" id="empty-reset-btn">Сбросить фильтры</button>
+        </section>
+
+        <section id="view-browse" class="browse-stack" hidden aria-label="Материалы раздела">
+          <div class="card-panel" id="files-section" hidden>
+            <div class="section-bar">
+              <h2>Файлы</h2>
+              <span class="section-bar__count code" id="files-count">0</span>
+            </div>
+            <ul class="item-list" id="item-list"></ul>
+            <div class="pager" id="files-pager" hidden>
+              <span class="code pager__info" id="files-pager-info"></span>
+              <button type="button" class="btn btn--secondary" id="files-more-btn">Показать ещё</button>
+            </div>
+          </div>
+
+          <div class="card-panel" id="notes-section" hidden>
+            <div class="section-bar">
+              <h2>Тексты, конспекты и ссылки</h2>
+              <span class="section-bar__count code" id="notes-count">0</span>
+            </div>
+            <div class="note-list" id="notes-list"></div>
+          </div>
+
+          <div class="card-panel" id="photos-section" hidden>
+            <div class="section-bar">
+              <h2>Фотографии и видео</h2>
+              <span class="section-bar__count code" id="photos-count">0</span>
+            </div>
+            <div class="photo-groups" id="photo-groups"></div>
+            <div class="pager" id="photos-pager" hidden>
+              <span class="code pager__info" id="photos-pager-info"></span>
+              <button type="button" class="btn btn--secondary" id="photos-more-btn">Показать ещё</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-programs" class="browse-stack" hidden aria-label="Программы и софт">
+          <div class="card-panel">
+            <div class="section-bar">
+              <h2>Учебные проекты из чата</h2>
+              <span class="section-bar__count code" id="prog-cards-count">4</span>
+            </div>
+            <div class="cards-grid" id="program-cards"></div>
+          </div>
+
+          <div class="card-panel">
+            <div class="section-bar">
+              <h2>Софт для работы с файлами курса</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Форматы</th>
+                    <th scope="col">Программа</th>
+                    <th scope="col">Для чего нужна</th>
+                    <th scope="col">Сайт</th>
+                  </tr>
+                </thead>
+                <tbody id="tools-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-duplicates" class="browse-stack" hidden aria-label="Отчёт о повторах">
+          <div class="card-panel">
+            <div class="section-bar">
+              <h2>Проверка SHA-256</h2>
+            </div>
+            <p class="dupes-lead" id="dupes-summary-text"></p>
+          </div>
+
+          <div class="card-panel">
+            <div class="section-bar">
+              <h2>Разные версии с одинаковым именем</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Имя файла</th>
+                    <th scope="col">Версий</th>
+                    <th scope="col">Где лежат и размеры</th>
+                  </tr>
+                </thead>
+                <tbody id="versions-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-panel">
+            <div class="section-bar">
+              <h2>Исключённые точные повторы</h2>
+              <span class="section-bar__count code" id="dupes-table-count">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Оставлено</th>
+                    <th scope="col">Удалена копия</th>
+                    <th scope="col">Тема оригинала</th>
+                    <th scope="col">Тема повтора</th>
+                    <th scope="col">Размер</th>
+                    <th scope="col">SHA-256</th>
+                  </tr>
+                </thead>
+                <tbody id="dupes-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="viewer-dialog" class="dialog" aria-labelledby="dialog-title">
+    <div class="dialog__head">
+      <div class="dialog__heading">
+        <span class="type-badge code" id="dialog-badge">FILE</span>
+        <h2 class="dialog__title" id="dialog-title">Просмотр</h2>
+      </div>
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--secondary" id="dialog-zoom" hidden>Увеличить</button>
+        <a class="btn btn--secondary" id="dialog-source-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Пост в Telegram</a>
+        <a class="btn btn--secondary" id="dialog-open-tab" href="#" target="_blank" rel="noopener noreferrer" hidden>Открыть оригинал</a>
+        <a class="btn btn--primary" id="dialog-download" href="#" download>Скачать</a>
+        <button type="button" class="btn btn--secondary" id="dialog-close">Закрыть</button>
+      </div>
+    </div>
+
+    <div class="dialog__body" id="dialog-body"></div>
+
+    <div class="dialog__foot">
+      <span class="dialog__meta" id="dialog-meta"></span>
+      <div class="dialog__nav" id="dialog-nav" hidden>
+        <button type="button" class="btn btn--secondary" id="dialog-toggle-mode" hidden>Все слайды</button>
+        <button type="button" class="btn btn--secondary" id="dialog-prev">Назад</button>
+        <span class="code dialog__counter" id="dialog-counter"></span>
+        <button type="button" class="btn btn--secondary" id="dialog-next">Вперёд</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
