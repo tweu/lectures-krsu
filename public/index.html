@@ -27,6 +27,10 @@
             <span>Все материалы</span>
             <span class="nav-item__count code" id="nav-count-all">0</span>
           </button>
+          <button type="button" class="nav-item" data-nav="conspects">
+            <span>Конспекты по темам</span>
+            <span class="nav-item__count code" id="nav-count-conspects">0</span>
+          </button>
           <button type="button" class="nav-item" data-nav="programs">
             <span>Программы и софт</span>
             <span class="nav-item__count code" id="nav-count-programs">0</span>
@@ -83,6 +87,7 @@
 
         <div class="cat-pills" role="tablist" aria-label="Фильтр по типу" id="cat-pills">
           <button type="button" class="pill is-active" role="tab" data-cat="all" aria-selected="true">Все <span class="pill__num code" data-cat-count="all">0</span></button>
+          <button type="button" class="pill" role="tab" data-cat="conspects" aria-selected="false" tabindex="-1">Конспекты <span class="pill__num code" data-cat-count="conspects">0</span></button>
           <button type="button" class="pill" role="tab" data-cat="lecture" aria-selected="false" tabindex="-1">Лекции <span class="pill__num code" data-cat-count="lecture">0</span></button>
           <button type="button" class="pill" role="tab" data-cat="lab" aria-selected="false" tabindex="-1">Лабы <span class="pill__num code" data-cat-count="lab">0</span></button>
           <button type="button" class="pill" role="tab" data-cat="program" aria-selected="false" tabindex="-1">Программы <span class="pill__num code" data-cat-count="program">0</span></button>
@@ -111,6 +116,14 @@
         </section>
 
         <section id="view-browse" class="browse-stack" hidden aria-label="Материалы раздела">
+          <div class="card-panel" id="conspects-section" hidden>
+            <div class="section-bar">
+              <h2>Конспекты по теме</h2>
+              <span class="section-bar__count code" id="conspects-count">0</span>
+            </div>
+            <div class="conspect-list" id="conspects-list"></div>
+          </div>
+
           <div class="card-panel" id="files-section" hidden>
             <div class="section-bar">
               <h2>Файлы</h2>
@@ -141,6 +154,17 @@
               <span class="code pager__info" id="photos-pager-info"></span>
               <button type="button" class="btn btn--secondary" id="photos-more-btn">Показать ещё</button>
             </div>
+          </div>
+        </section>
+
+        <section id="view-conspects" class="browse-stack" hidden aria-label="Конспекты по темам и лабам">
+          <div class="card-panel">
+            <div class="section-bar">
+              <h2>Конспекты по темам и лабораторным</h2>
+              <span class="section-bar__count code" id="all-conspects-count">0</span>
+            </div>
+            <p class="conspect-lead" id="conspects-lead">Текст всех слайдов лекций и распознанный текст скриншотов, разложенный по темам и лабораторным работам.</p>
+            <div class="conspect-groups" id="conspects-groups"></div>
           </div>
         </section>
 

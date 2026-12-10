@@ -119,6 +119,8 @@ const state = {
   items: [],
   report: null,
   previewsIndex: {},
+  conspects: [],
+  photoOcr: {},
   view: 'all',
   subject: 'all',
   topic: 'all',
@@ -143,6 +145,7 @@ const els = {
   mobileMenuBtn: document.getElementById('mobile-menu-btn'),
   sidebarTotal: document.getElementById('sidebar-total'),
   navCountAll: document.getElementById('nav-count-all'),
+  navCountConspects: document.getElementById('nav-count-conspects'),
   navCountPrograms: document.getElementById('nav-count-programs'),
   navCountDupes: document.getElementById('nav-count-dupes'),
   navQuick: document.getElementById('nav-quick'),
@@ -162,6 +165,9 @@ const els = {
   emptyReason: document.getElementById('empty-reason'),
   emptyResetBtn: document.getElementById('empty-reset-btn'),
   viewBrowse: document.getElementById('view-browse'),
+  conspectsSection: document.getElementById('conspects-section'),
+  conspectsCount: document.getElementById('conspects-count'),
+  conspectsList: document.getElementById('conspects-list'),
   filesSection: document.getElementById('files-section'),
   filesCount: document.getElementById('files-count'),
   itemList: document.getElementById('item-list'),
@@ -177,6 +183,10 @@ const els = {
   photosPager: document.getElementById('photos-pager'),
   photosPagerInfo: document.getElementById('photos-pager-info'),
   photosMoreBtn: document.getElementById('photos-more-btn'),
+  viewConspects: document.getElementById('view-conspects'),
+  allConspectsCount: document.getElementById('all-conspects-count'),
+  conspectsLead: document.getElementById('conspects-lead'),
+  conspectsGroups: document.getElementById('conspects-groups'),
   viewPrograms: document.getElementById('view-programs'),
   progCardsCount: document.getElementById('prog-cards-count'),
   programCards: document.getElementById('program-cards'),
@@ -321,11 +331,11 @@ function formatSourceSummary(item) {
 function readUrlState() {
   const p = new URLSearchParams(window.location.search);
   const view = p.get('view');
-  state.view = ['all', 'programs', 'duplicates'].includes(view) ? view : 'all';
+  state.view = ['all', 'conspects', 'programs', 'duplicates'].includes(view) ? view : 'all';
   state.subject = p.get('subject') || 'all';
   state.topic = p.get('topic') || 'all';
   const cat = p.get('cat');
-  state.cat = ['all', 'lecture', 'lab', 'program', 'photo', 'notes'].includes(cat) ? cat : 'all';
+  state.cat = ['all', 'conspects', 'lecture', 'lab', 'program', 'photo', 'notes'].includes(cat) ? cat : 'all';
   const sort = p.get('sort');
   state.sort = ['order', 'newest', 'name', 'size'].includes(sort) ? sort : 'order';
   state.q = p.get('q') || '';
@@ -358,6 +368,7 @@ function openSidebar() {
 function buildSidebar() {
   els.sidebarTotal.textContent = String(state.items.length);
   els.navCountAll.textContent = String(state.items.length);
+  els.navCountConspects.textContent = String(state.conspects.length);
   els.navCountPrograms.textContent = String(state.items.filter((i) => i.category === 'program').length);
   els.navCountDupes.textContent = String(state.report?.summary?.exactBinaryCopiesRemoved || 0);
 
@@ -435,9 +446,10 @@ function syncSidebarActive() {
   for (const btn of els.navQuick.querySelectorAll('.nav-item')) {
     const nav = btn.dataset.nav;
     const isAll = nav === 'all' && state.view === 'all' && state.subject === 'all' && state.topic === 'all';
+    const isCon = nav === 'conspects' && state.view === 'conspects';
     const isProg = nav === 'programs' && state.view === 'programs';
     const isDup = nav === 'duplicates' && state.view === 'duplicates';
-    btn.classList.toggle('is-active', isAll || isProg || isDup);
+    btn.classList.toggle('is-active', isAll || isCon || isProg || isDup);
   }
 
   for (const btn of els.navSubjects.querySelectorAll('.nav-group__title, .nav-item')) {
@@ -454,12 +466,14 @@ function matchesSearchAndScope(item) {
   if (state.topic !== 'all' && !(item.topics || []).includes(state.topic)) return false;
   const q = state.q.trim().toLowerCase();
   if (!q) return true;
+  const ocrText = state.photoOcr[String(item.id)]?.text || '';
   const hay = [
     item.file?.name || '',
     item.subject || '',
     (item.topics || []).join(' '),
     item.sender || '',
     item.text || '',
+    ocrText,
     (item.links || []).join(' '),
   ]
     .join(' ')
@@ -513,9 +527,37 @@ function sortItems(list) {
   return copy;
 }
 
+function conspectMatchesQuery(c, rawQ) {
+  const q = rawQ.trim().toLowerCase();
+  if (!q) return true;
+  if ([c.subject, c.topic, c.topicLabel, c.title, c.summary, ...(c.sources || [])].join(' ').toLowerCase().includes(q)) {
+    return true;
+  }
+  for (const sec of c.sections || []) {
+    if ((sec.heading || '').toLowerCase().includes(q)) return true;
+    for (const ent of sec.entries || []) {
+      if ((ent.title || '').toLowerCase().includes(q) || (ent.text || '').toLowerCase().includes(q)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function getScopedConspects(includeQuery = true) {
+  return state.conspects.filter((c) => {
+    if (state.subject !== 'all' && c.subject !== state.subject) return false;
+    if (state.topic !== 'all' && c.topic !== state.topic) return false;
+    if (includeQuery && !conspectMatchesQuery(c, state.q)) return false;
+    return true;
+  });
+}
+
 function updateCategoryPills(scopedItems) {
+  const scopedConspects = getScopedConspects(true);
   const counts = {
     all: scopedItems.length,
+    conspects: scopedConspects.length,
     lecture: scopedItems.filter((i) => i.category === 'lecture').length,
     lab: scopedItems.filter((i) => i.category === 'lab').length,
     program: scopedItems.filter((i) => i.category === 'program').length,
@@ -539,18 +581,24 @@ function hideAllMain() {
   els.errorBox.hidden = true;
   els.emptyBox.hidden = true;
   els.viewBrowse.hidden = true;
+  els.viewConspects.hidden = true;
   els.viewPrograms.hidden = true;
   els.viewDuplicates.hidden = true;
 }
 
 function updateHeader() {
   const hasFilters = state.subject !== 'all' || state.topic !== 'all' || state.cat !== 'all' || Boolean(state.q.trim());
-  els.resetBtn.hidden = !hasFilters || state.view !== 'all';
+  els.resetBtn.hidden = state.view === 'conspects' ? !state.q.trim() : (!hasFilters || state.view !== 'all');
   els.contentControls.hidden = state.view !== 'all';
   els.catPills.hidden = state.view !== 'all';
   els.sortSelect.value = state.sort;
   els.searchInput.value = state.q;
 
+  if (state.view === 'conspects') {
+    els.viewTitle.textContent = 'Конспекты по темам и лабам';
+    els.viewSubtitle.textContent = 'Текст всех 255 слайдов лекций по БД и распознанный текст скриншотов из чата.';
+    return;
+  }
   if (state.view === 'programs') {
     els.viewTitle.textContent = 'Программы и софт';
     els.viewSubtitle.textContent = 'Учебные проекты из чата и инструменты для работы с файлами курса.';
@@ -724,6 +772,11 @@ function buildPhotoCard(item, lightboxIndex) {
   if (item.text) {
     topInfo.appendChild(el('div', 'photo-card__note', item.text));
   }
+  const ocr = state.photoOcr[String(item.id)]?.text;
+  if (ocr) {
+    const snippet = ocr.replace(/\s+/g, ' ').trim();
+    topInfo.appendChild(el('div', 'photo-card__ocr', snippet));
+  }
 
   const srcRow = el('div', 'photo-card__src');
   srcRow.appendChild(el('span', '', TG_GROUP_NAME));
@@ -822,16 +875,290 @@ function renderPhotos(photoRows) {
   }
 }
 
+const SQL_LINE_RE = /^\s*(SELECT|CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE|DECLARE|SET|BEGIN|END|IF|ELSE|WHILE|WITH|FROM|WHERE|GROUP BY|HAVING|ORDER BY|JOIN|INNER JOIN|LEFT JOIN|RIGHT JOIN|FULL JOIN|CROSS JOIN|UNION|INTERSECT|EXCEPT|EXEC|EXECUTE|RETURN|GO|PRINT|USE|GRANT|REVOKE|VIEW|PROC|PROCEDURE|FUNCTION|TRIGGER|COMMIT|ROLLBACK|SAVE|TRY|CATCH)\b/i;
+
+function conspectPlainText(conspect) {
+  const parts = [conspect.title];
+  if (conspect.summary) parts.push(conspect.summary);
+  if ((conspect.sources || []).length) parts.push(`Источники: ${conspect.sources.join('; ')}`);
+  for (const sec of conspect.sections || []) {
+    parts.push(`\n=== ${sec.heading} (${sec.badge}) ===`);
+    for (const ent of sec.entries || []) {
+      parts.push(`\n[${ent.label}] ${ent.title}\n${ent.text}`);
+    }
+  }
+  return parts.join('\n');
+}
+
+function buildFormattedEntryBody(text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'conspect-entry__body';
+  const lines = String(text || '').split('\n');
+  let proseBuf = [];
+  let codeBuf = [];
+
+  const flushProse = () => {
+    if (!proseBuf.length) return;
+    const p = el('p', 'conspect-entry__text', proseBuf.join('\n'));
+    wrap.appendChild(p);
+    proseBuf = [];
+  };
+
+  const flushCode = () => {
+    if (!codeBuf.length) return;
+    wrap.appendChild(el('pre', 'conspect-entry__code', codeBuf.join('\n')));
+    codeBuf = [];
+  };
+
+  for (const ln of lines) {
+    if (SQL_LINE_RE.test(ln) || (codeBuf.length && /^\s*(--|@|FROM|WHERE|AND|OR|ON|VALUES|INTO|AS\b|\)|\()/i.test(ln))) {
+      flushProse();
+      codeBuf.push(ln);
+    } else {
+      flushCode();
+      proseBuf.push(ln);
+    }
+  }
+  flushCode();
+  flushProse();
+  return wrap;
+}
+
+function openItemById(itemId) {
+  const found = state.items.find((it) => Number(it.id) === Number(itemId));
+  if (!found) return;
+  if (found.category === 'photo' && !found.isGif) {
+    state.viewerPhotos = [found];
+    openPhotoLightbox(0);
+    return;
+  }
+  openItemViewer(found);
+}
+
+function buildConspectEntryElement(entry) {
+  const card = el('article', 'conspect-entry');
+  const head = el('div', 'conspect-entry__head');
+  const left = el('div', 'conspect-entry__title-row');
+  left.appendChild(el('span', 'type-badge code', entry.label));
+  left.appendChild(el('h4', 'conspect-entry__title', entry.title));
+  head.appendChild(left);
+
+  const actions = el('div', 'item-actions');
+  if (entry.sourceType === 'photo' && entry.itemId) {
+    const photoBtn = el('button', 'btn btn--ghost btn--sm', 'Оригинал фото');
+    photoBtn.type = 'button';
+    photoBtn.addEventListener('click', () => openItemById(entry.itemId));
+    actions.appendChild(photoBtn);
+  } else if (entry.sourceType === 'pdf' && entry.itemId) {
+    const pdfBtn = el('button', 'btn btn--ghost btn--sm', `PDF стр. ${entry.page}`);
+    pdfBtn.type = 'button';
+    pdfBtn.addEventListener('click', () => openItemById(entry.itemId));
+    actions.appendChild(pdfBtn);
+  }
+  head.appendChild(actions);
+  card.appendChild(head);
+  card.appendChild(buildFormattedEntryBody(entry.text));
+  return card;
+}
+
+function buildConspectCard(conspect, options = {}) {
+  const { expanded = false, compact = false } = options;
+  const card = el('article', 'conspect-card');
+
+  const head = el('div', 'conspect-card__head');
+  const metaWrap = el('div', 'conspect-card__info');
+  const tags = el('div', 'conspect-card__tags');
+  tags.appendChild(el('span', 'type-badge type-badge--accent code', 'КОНСПЕКТ'));
+  tags.appendChild(el('span', '', `${conspect.subject} | ${conspect.topicLabel || conspect.topic}`));
+  if (conspect.slideCount) tags.appendChild(el('span', 'code', `слайдов: ${conspect.slideCount}`));
+  if (conspect.photoEntryCount) tags.appendChild(el('span', 'code', `скриншотов OCR: ${conspect.photoEntryCount}`));
+  metaWrap.appendChild(tags);
+
+  metaWrap.appendChild(el('h3', 'conspect-card__title', conspect.title));
+  if (conspect.summary) {
+    metaWrap.appendChild(el('p', 'conspect-card__summary', conspect.summary));
+  }
+  if ((conspect.sources || []).length) {
+    metaWrap.appendChild(el('div', 'conspect-sources', `Источники: ${conspect.sources.join(' | ')}`));
+  }
+  head.appendChild(metaWrap);
+
+  const actions = el('div', 'item-actions');
+  const openBtn = el('button', 'btn btn--primary btn--sm', 'Читать полностью');
+  openBtn.type = 'button';
+  openBtn.addEventListener('click', () => openConspectViewer(conspect));
+  actions.appendChild(openBtn);
+
+  const topicBtn = el('button', 'btn btn--secondary btn--sm', 'Файлы и фото темы');
+  topicBtn.type = 'button';
+  topicBtn.addEventListener('click', () => {
+    state.view = 'all';
+    state.subject = conspect.subject;
+    state.topic = conspect.topic;
+    state.cat = 'all';
+    state.filesLimit = FILES_PAGE_SIZE;
+    state.photosLimit = PHOTOS_PAGE_SIZE;
+    render();
+  });
+  if (state.view === 'conspects' || state.topic === 'all') {
+    actions.appendChild(topicBtn);
+  }
+
+  const copyBtn = el('button', 'btn btn--ghost btn--sm', 'Копировать');
+  copyBtn.type = 'button';
+  copyBtn.addEventListener('click', () => copyText(conspectPlainText(conspect), copyBtn));
+  actions.appendChild(copyBtn);
+  head.appendChild(actions);
+  card.appendChild(head);
+
+  if (!compact) {
+    const secWrap = el('div', 'conspect-sections');
+    (conspect.sections || []).forEach((sec, idx) => {
+      const det = document.createElement('details');
+      det.className = 'conspect-section';
+      if (expanded && idx === 0) det.open = true;
+
+      const sum = document.createElement('summary');
+      sum.className = 'conspect-section__sum';
+      sum.appendChild(el('span', 'conspect-section__heading', sec.heading));
+      sum.appendChild(el('span', 'type-badge code', sec.badge));
+      det.appendChild(sum);
+
+      const list = el('div', 'conspect-entries');
+      for (const ent of sec.entries || []) {
+        list.appendChild(buildConspectEntryElement(ent));
+      }
+      det.appendChild(list);
+      secWrap.appendChild(det);
+    });
+    card.appendChild(secWrap);
+  }
+
+  return card;
+}
+
+function openConspectViewer(conspect) {
+  state.viewerMode = 'conspect';
+  state.viewerPhotoIndex = -1;
+  state.photoZoomed = false;
+  state.slidePreview = null;
+  els.dialogNav.hidden = true;
+  els.dialogToggleMode.hidden = true;
+  els.dialogZoom.hidden = true;
+  els.dialogSourceLink.hidden = true;
+  els.dialogDownload.hidden = true;
+  els.dialogOpenTab.hidden = true;
+
+  els.dialogBadge.textContent = 'КОНСПЕКТ';
+  els.dialogTitle.textContent = conspect.title;
+  els.dialogMeta.textContent = `${conspect.subject}: ${conspect.topicLabel || conspect.topic} | ${(conspect.sources || []).join(' | ')}`;
+
+  const wrap = el('div', 'conspect-reader');
+  const bar = el('div', 'code-toolbar');
+  const copyBtn = el('button', 'btn btn--secondary', 'Копировать весь конспект');
+  copyBtn.type = 'button';
+  copyBtn.addEventListener('click', () => copyText(conspectPlainText(conspect), copyBtn));
+  bar.appendChild(copyBtn);
+  wrap.appendChild(bar);
+
+  if ((conspect.sections || []).length > 1) {
+    const toc = el('nav', 'conspect-toc');
+    toc.setAttribute('aria-label', 'Оглавление конспекта');
+    for (const sec of conspect.sections) {
+      const a = el('a', 'pill', `${sec.heading} (${sec.entries.length})`);
+      a.href = `#reader-${sec.id}`;
+      toc.appendChild(a);
+    }
+    wrap.appendChild(toc);
+  }
+
+  for (const sec of conspect.sections || []) {
+    const secEl = el('section', 'conspect-reader__sec');
+    secEl.id = `reader-${sec.id}`;
+    const secHead = el('div', 'section-bar');
+    secHead.appendChild(el('h3', '', sec.heading));
+    secHead.appendChild(el('span', 'type-badge code', sec.badge));
+    secEl.appendChild(secHead);
+    const list = el('div', 'conspect-entries');
+    for (const ent of sec.entries || []) {
+      list.appendChild(buildConspectEntryElement(ent));
+    }
+    secEl.appendChild(list);
+    wrap.appendChild(secEl);
+  }
+
+  els.dialogBody.replaceChildren(wrap);
+  if (!els.dialog.open) els.dialog.showModal();
+}
+
+function renderTopicConspects(conspectRows) {
+  if (!conspectRows.length) {
+    els.conspectsSection.hidden = true;
+    return;
+  }
+
+  els.conspectsSection.hidden = false;
+  els.conspectsCount.textContent = String(conspectRows.length);
+  const compact = state.topic === 'all' && state.cat !== 'conspects' && !state.q.trim();
+  const expanded = state.topic !== 'all' || conspectRows.length === 1;
+
+  const frag = document.createDocumentFragment();
+  for (const c of conspectRows) {
+    frag.appendChild(buildConspectCard(c, { compact, expanded }));
+  }
+  els.conspectsList.replaceChildren(frag);
+}
+
+function renderConspectsView() {
+  hideAllMain();
+  const matching = getScopedConspects(true);
+  if (!matching.length) {
+    els.emptyReason.textContent = state.q.trim()
+      ? `По запросу "${state.q.trim()}" конспекты не найдены.`
+      : 'Конспекты ещё не сформированы.';
+    els.emptyBox.hidden = false;
+    return;
+  }
+
+  els.viewConspects.hidden = false;
+  els.allConspectsCount.textContent = String(matching.length);
+
+  const frag = document.createDocumentFragment();
+  let curSubject = null;
+  let curWrap = null;
+  for (const c of matching) {
+    if (c.subject !== curSubject) {
+      curSubject = c.subject;
+      const groupSec = el('section', 'conspect-group');
+      groupSec.appendChild(el('h3', 'conspect-group__title', curSubject));
+      curWrap = el('div', 'conspect-list');
+      groupSec.appendChild(curWrap);
+      frag.appendChild(groupSec);
+    }
+    curWrap.appendChild(buildConspectCard(c, { compact: false, expanded: matching.length === 1 }));
+  }
+  els.conspectsGroups.replaceChildren(frag);
+}
+
 function renderBrowse() {
   const scoped = state.items.filter(matchesSearchAndScope);
   updateCategoryPills(scoped);
   const filtered = sortItems(scoped.filter(matchesCat));
 
-  const docRows = filtered.filter((it) => it.category !== 'photo' && it.category !== 'note' && it.category !== 'link');
-  const noteLinkRows = filtered.filter((it) => it.category === 'note' || it.category === 'link');
-  const photoRows = filtered.filter((it) => it.category === 'photo');
+  const conspectRows =
+    state.cat === 'all' || state.cat === 'conspects' ? getScopedConspects(true) : [];
+  const docRows =
+    state.cat === 'conspects'
+      ? []
+      : filtered.filter((it) => it.category !== 'photo' && it.category !== 'note' && it.category !== 'link');
+  const noteLinkRows =
+    state.cat === 'conspects'
+      ? []
+      : filtered.filter((it) => it.category === 'note' || it.category === 'link');
+  const photoRows =
+    state.cat === 'conspects' ? [] : filtered.filter((it) => it.category === 'photo');
 
-  if (!docRows.length && !noteLinkRows.length && !photoRows.length) {
+  if (!conspectRows.length && !docRows.length && !noteLinkRows.length && !photoRows.length) {
     hideAllMain();
     els.emptyReason.textContent = state.q.trim()
       ? `По запросу "${state.q.trim()}" в этом разделе ничего не найдено.`
@@ -843,6 +1170,7 @@ function renderBrowse() {
   hideAllMain();
   els.viewBrowse.hidden = false;
 
+  renderTopicConspects(conspectRows);
   renderFileList(docRows);
   renderNotesAndLinks(noteLinkRows);
   renderPhotos(photoRows);
@@ -949,6 +1277,10 @@ function render() {
   updateHeader();
   writeUrlState();
 
+  if (state.view === 'conspects') {
+    renderConspectsView();
+    return;
+  }
   if (state.view === 'programs') {
     renderPrograms();
     return;
@@ -1363,11 +1695,34 @@ function openPhotoLightbox(index) {
   els.dialogMeta.textContent = `${captionPrefix}${formatSourceSummary(item)}`;
   setDialogSourceControls(item);
 
+  const wrap = document.createElement('div');
   const img = el('img', 'viewer-photo');
   img.src = fileUrl(item, false);
   img.alt = item.text || `Фото ${index + 1}`;
   img.addEventListener('click', () => togglePhotoZoom(img));
-  els.dialogBody.replaceChildren(img);
+  wrap.appendChild(img);
+
+  const ocrText = state.photoOcr[String(item.id)]?.text;
+  if (ocrText) {
+    const det = document.createElement('details');
+    det.className = 'photo-ocr-box';
+    const sum = document.createElement('summary');
+    sum.className = 'photo-ocr-box__sum';
+    sum.appendChild(el('span', '', 'Распознанный текст с фото'));
+    const copyBtn = el('button', 'btn btn--ghost btn--sm', 'Копировать текст');
+    copyBtn.type = 'button';
+    copyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      copyText(ocrText, copyBtn);
+    });
+    sum.appendChild(copyBtn);
+    det.appendChild(sum);
+    det.appendChild(buildFormattedEntryBody(ocrText));
+    wrap.appendChild(det);
+  }
+
+  els.dialogBody.replaceChildren(wrap);
 
   if (!els.dialog.open) els.dialog.showModal();
 }
@@ -1393,7 +1748,7 @@ function bindEvents() {
     if (!btn) return;
     const target = btn.dataset.nav;
     state.view = target;
-    if (target === 'all') {
+    if (target === 'all' || target === 'conspects') {
       state.subject = 'all';
       state.topic = 'all';
     }
@@ -1405,7 +1760,7 @@ function bindEvents() {
 
   els.searchForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    state.view = 'all';
+    if (state.view !== 'conspects') state.view = 'all';
     state.q = els.searchInput.value;
     state.filesLimit = FILES_PAGE_SIZE;
     state.photosLimit = PHOTOS_PAGE_SIZE;
@@ -1413,7 +1768,7 @@ function bindEvents() {
   });
 
   els.searchInput.addEventListener('input', () => {
-    state.view = 'all';
+    if (state.view !== 'conspects') state.view = 'all';
     state.q = els.searchInput.value;
     state.filesLimit = FILES_PAGE_SIZE;
     state.photosLimit = PHOTOS_PAGE_SIZE;
@@ -1521,10 +1876,11 @@ async function loadData() {
   els.loadingBox.hidden = false;
 
   try {
-    const [itemsRes, dupesRes, prevRes] = await Promise.all([
+    const [itemsRes, dupesRes, prevRes, consRes] = await Promise.all([
       fetch('/api/items'),
       fetch('/api/duplicates'),
       fetch('/api/previews'),
+      fetch('/api/conspects'),
     ]);
     if (!itemsRes.ok || !dupesRes.ok) {
       throw new Error('Ошибка чтения каталога');
@@ -1532,6 +1888,9 @@ async function loadData() {
     state.items = await itemsRes.json();
     state.report = await dupesRes.json();
     state.previewsIndex = prevRes.ok ? await prevRes.json() : {};
+    const consPayload = consRes.ok ? await consRes.json() : { conspects: [], photoOcr: {} };
+    state.conspects = consPayload.conspects || [];
+    state.photoOcr = consPayload.photoOcr || {};
     buildSidebar();
     render();
   } catch {

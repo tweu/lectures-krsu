@@ -15,6 +15,10 @@
       "destination": "/api/previews.json"
     },
     {
+      "source": "/api/conspects",
+      "destination": "/api/conspects.json"
+    },
+    {
       "source": "/api/preview/:id",
       "destination": "/api/preview/:id.json"
     }
