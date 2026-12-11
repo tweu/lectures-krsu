@@ -19,6 +19,54 @@
   --dur-fast: 140ms;
 }
 
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --bg: #f4efe6;
+  --surface: #fbf7ef;
+  --surface-subtle: #ebe3d5;
+  --border: #ddd2bf;
+  --border-strong: #c8b89e;
+  --text: #2c241b;
+  --text-muted: #6c5d4c;
+  --accent: #9a5b13;
+  --accent-hover: #7c470c;
+  --accent-soft: #f2e5d0;
+  --accent-ink: #ffffff;
+  --focus: #9a5b13;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11151c;
+  --surface: #181e28;
+  --surface-subtle: #222a38;
+  --border: #2b3546;
+  --border-strong: #3c485e;
+  --text: #e6ebf2;
+  --text-muted: #9aa6ba;
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: #1d2d47;
+  --accent-ink: #0b1220;
+  --focus: #60a5fa;
+}
+
+:root[data-theme="dim"] {
+  color-scheme: dark;
+  --bg: #151b18;
+  --surface: #1c2420;
+  --surface-subtle: #25302b;
+  --border: #313f39;
+  --border-strong: #43564e;
+  --text: #dfe7e3;
+  --text-muted: #92a69c;
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-soft: #18362b;
+  --accent-ink: #081c15;
+  --focus: #34d399;
+}
+
 *,
 *::before,
 *::after {
@@ -1340,24 +1388,43 @@ video {
   gap: 10px;
 }
 
+.select-theme {
+  flex: 0 0 auto;
+  width: auto;
+  cursor: pointer;
+}
+
+.nav-loading {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+body.sidebar-open {
+  overflow: hidden;
+}
+
 @media (max-width: 960px) {
   .shell {
     grid-template-columns: 1fr;
   }
 
   .sidebar {
+    display: none;
     position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: min(300px, 85vw);
+    inset: 0 auto 0 0;
+    width: min(310px, 86vw);
+    height: 100vh;
+    height: 100dvh;
     z-index: 400;
-    transform: translateX(-100%);
-    transition: transform 180ms ease;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    transform: none;
   }
 
   .sidebar.is-open {
-    transform: translateX(0);
+    display: grid;
   }
 
   .sidebar__close,
@@ -1384,6 +1451,22 @@ video {
     grid-template-columns: 1fr;
     align-items: start;
     gap: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .search {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .select-theme {
+    margin-left: auto;
   }
 }
 

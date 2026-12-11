@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>База данных и РКП: учебный архив</title>
   <meta name="description" content="Упорядоченный архив лекций, лабораторных работ, текстов, фотографий и программ из группы База данных и РКП с указанием источников.">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('study-hub-theme');
+        if (t === 'light' || t === 'sepia' || t === 'dark' || t === 'dim') {
+          document.documentElement.dataset.theme = t;
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -41,7 +51,9 @@
           </button>
         </div>
 
-        <div class="nav-subjects" id="nav-subjects"></div>
+        <div class="nav-subjects" id="nav-subjects">
+          <div class="nav-loading">Загрузка тем...</div>
+        </div>
       </nav>
 
       <div class="sidebar__source">
@@ -62,6 +74,14 @@
           <input id="search-input" class="input search__input" type="search" name="q" placeholder="Поиск: lab5.sql, курсоры, Троелсен, автор фото" autocomplete="off">
           <button class="btn btn--secondary" type="submit">Найти</button>
         </form>
+
+        <label class="visually-hidden" for="theme-select">Цветовая тема оформления</label>
+        <select id="theme-select" class="input select-theme" aria-label="Цветовая тема">
+          <option value="light">Светлая</option>
+          <option value="sepia">Сепия</option>
+          <option value="dark">Тёмная</option>
+          <option value="dim">Ночная</option>
+        </select>
 
         <a class="btn btn--primary" href="https://t.me/predmetyy_bot" target="_blank" rel="noopener noreferrer">Бот в Telegram</a>
       </header>

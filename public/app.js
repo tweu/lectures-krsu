@@ -152,6 +152,7 @@ const els = {
   navSubjects: document.getElementById('nav-subjects'),
   searchForm: document.getElementById('search-form'),
   searchInput: document.getElementById('search-input'),
+  themeSelect: document.getElementById('theme-select'),
   viewTitle: document.getElementById('view-title'),
   viewSubtitle: document.getElementById('view-subtitle'),
   contentControls: document.getElementById('content-controls'),
@@ -353,15 +354,43 @@ function writeUrlState() {
   history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
 }
 
+const VALID_THEMES = ['light', 'sepia', 'dark', 'dim'];
+const THEME_STORAGE_KEY = 'study-hub-theme';
+
+function applyTheme(rawTheme) {
+  const theme = VALID_THEMES.includes(rawTheme) ? rawTheme : 'light';
+  document.documentElement.dataset.theme = theme;
+  if (els.themeSelect) els.themeSelect.value = theme;
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // ignore storage errors in private browsing
+  }
+}
+
+function initTheme() {
+  let saved = 'light';
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    if (VALID_THEMES.includes(raw)) saved = raw;
+  } catch {
+    saved = 'light';
+  }
+  applyTheme(saved);
+}
+
 function closeSidebar() {
   els.sidebar.classList.remove('is-open');
   els.sidebarBackdrop.hidden = true;
+  document.body.classList.remove('sidebar-open');
   els.mobileMenuBtn.setAttribute('aria-expanded', 'false');
 }
 
 function openSidebar() {
+  els.sidebar.scrollTop = 0;
   els.sidebar.classList.add('is-open');
   els.sidebarBackdrop.hidden = false;
+  document.body.classList.add('sidebar-open');
   els.mobileMenuBtn.setAttribute('aria-expanded', 'true');
 }
 
@@ -1742,6 +1771,12 @@ function bindEvents() {
   els.mobileMenuBtn.addEventListener('click', openSidebar);
   els.sidebarClose.addEventListener('click', closeSidebar);
   els.sidebarBackdrop.addEventListener('click', closeSidebar);
+  els.themeSelect.addEventListener('change', () => applyTheme(els.themeSelect.value));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && els.sidebar.classList.contains('is-open')) {
+      closeSidebar();
+    }
+  });
 
   els.navQuick.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-nav]');
@@ -1899,6 +1934,7 @@ async function loadData() {
   }
 }
 
+initTheme();
 readUrlState();
 bindEvents();
 loadData();
