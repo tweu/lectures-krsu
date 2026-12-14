@@ -1,11 +1,13 @@
 const TG_GROUP_URL = 'https://t.me/+1MELxgEPJOUxNDAy';
 const TG_GROUP_NAME = 'Telegram «База данных и РКП»';
 const TG_INTERNAL_CHAT = '3467313279';
+const ARCHIVE_SOURCE = 'Архив лекций КРСУ';
 
 const SUBJECT_GROUPS = [
   {
     subject: 'БД и SQL',
     topics: [
+      { topic: 'Лекции БД', label: 'Лекции' },
       { topic: 'Условия лаб', label: 'Условия лабораторных' },
       { topic: '1 лаба', label: '1 лаба' },
       { topic: '2 лаба', label: '2 лаба' },
@@ -48,6 +50,87 @@ const SUBJECT_GROUPS = [
     topics: [
       { topic: 'Компьютерный английский', label: 'Компьютерный английский' },
     ],
+  },
+  {
+    subject: 'Архитектура программных систем',
+    topics: [{ topic: 'Лекции', label: 'Лекции' }],
+  },
+  {
+    subject: 'Технология разработки ПО',
+    topics: [
+      { topic: 'Структурный анализ', label: 'Структурный анализ' },
+      { topic: 'UML-моделирование', label: 'UML-моделирование' },
+      { topic: 'Архитектура и метрология ПО', label: 'Архитектура и метрология ПО' },
+    ],
+  },
+  {
+    subject: 'Программирование на C/C++',
+    topics: [
+      { topic: 'Лекции по основам программирования', label: 'Лекции по основам программирования' },
+      { topic: 'Лекции по структурному программированию', label: 'Лекции по структурному программированию' },
+      { topic: 'Основы C/C++', label: 'Основы C/C++' },
+      { topic: 'Массивы', label: 'Массивы' },
+      { topic: 'Указатели', label: 'Указатели' },
+      { topic: 'Функции', label: 'Функции' },
+      { topic: 'Строки и char', label: 'Строки и char' },
+      { topic: 'Структуры, перечисления, объединения', label: 'Структуры, перечисления, объединения' },
+      { topic: 'Файлы', label: 'Файлы' },
+      { topic: 'Классы и ООП в C++', label: 'Классы и ООП в C++' },
+    ],
+  },
+  {
+    subject: 'Python',
+    topics: [{ topic: 'Основы Python', label: 'Основы Python' }],
+  },
+  {
+    subject: 'MATLAB',
+    topics: [{ topic: 'Лекции по MATLAB', label: 'Лекции по MATLAB' }],
+  },
+  {
+    subject: 'Архитектура компьютера',
+    topics: [{ topic: 'Лекции', label: 'Лекции' }],
+  },
+  {
+    subject: 'Вычислительная техника и сети',
+    topics: [
+      { topic: 'Лекции по сетям', label: 'Лекции по сетям' },
+      { topic: 'Устройство компьютера', label: 'Устройство компьютера' },
+      { topic: 'IP-адреса и сетевые утилиты', label: 'IP-адреса и сетевые утилиты' },
+    ],
+  },
+  {
+    subject: 'Информационная безопасность',
+    topics: [{ topic: 'Лекции', label: 'Лекции' }],
+  },
+  {
+    subject: 'Информатика',
+    topics: [
+      { topic: 'Системы счисления', label: 'Системы счисления' },
+      { topic: 'Основы логики', label: 'Основы логики' },
+      { topic: 'Windows и файловые менеджеры', label: 'Windows и файловые менеджеры' },
+      { topic: 'MS Office', label: 'MS Office' },
+    ],
+  },
+  {
+    subject: 'Теоретическая информатика',
+    topics: [{ topic: 'Лекции', label: 'Лекции' }],
+  },
+  {
+    subject: 'Цифровой практикум',
+    topics: [
+      { topic: 'Аппаратная часть и ПО', label: 'Аппаратная часть и ПО' },
+      { topic: 'Word', label: 'Word' },
+      { topic: 'Excel', label: 'Excel' },
+      { topic: 'Ментальные карты и поиск информации', label: 'Ментальные карты и поиск информации' },
+    ],
+  },
+  {
+    subject: 'Математическая логика',
+    topics: [{ topic: 'Теория', label: 'Теория' }],
+  },
+  {
+    subject: 'Теория принятия решений',
+    topics: [{ topic: 'Методичка', label: 'Методичка по практическим работам' }],
   },
   {
     subject: 'Организационное',
@@ -294,7 +377,7 @@ function buildSourceLine(item) {
   const topicLabel = getTopicLabel(item.subject, topicRaw);
   const wrap = el('div', 'item-source');
 
-  const sourceText = el('span', '', `Источник: ${TG_GROUP_NAME}, тема «${topicLabel}»`);
+  const sourceText = el('span', '', `Источник: ${item.source || TG_GROUP_NAME}, тема «${topicLabel}»`);
   wrap.appendChild(sourceText);
 
   if (item.sender) {
@@ -320,9 +403,13 @@ function buildSourceLine(item) {
   return wrap;
 }
 
+function subjectSource() {
+  return state.items.find((i) => i.subject === state.subject)?.source || TG_GROUP_NAME;
+}
+
 function formatSourceSummary(item) {
   const tName = (item.topics && item.topics[0]) || 'General';
-  const parts = [`Источник: ${TG_GROUP_NAME}`, `${item.subject}: ${getTopicLabel(item.subject, tName)}`];
+  const parts = [`Источник: ${item.source || TG_GROUP_NAME}`, `${item.subject}: ${getTopicLabel(item.subject, tName)}`];
   if (item.sender) parts.push(`автор: ${item.sender}`);
   if (item.date) parts.push(item.date);
   if (item.file?.size) parts.push(formatSize(item.file.size));
@@ -640,16 +727,16 @@ function updateHeader() {
   }
   if (state.topic !== 'all') {
     els.viewTitle.textContent = getTopicLabel(state.subject, state.topic);
-    els.viewSubtitle.textContent = `Предмет: ${state.subject} | Источник: ${TG_GROUP_NAME}`;
+    els.viewSubtitle.textContent = `Предмет: ${state.subject} | Источник: ${subjectSource()}`;
     return;
   }
   if (state.subject !== 'all') {
     els.viewTitle.textContent = state.subject;
-    els.viewSubtitle.textContent = `Все темы предмета по порядку | Источник: ${TG_GROUP_NAME}`;
+    els.viewSubtitle.textContent = `Все темы предмета по порядку | Источник: ${subjectSource()}`;
     return;
   }
   els.viewTitle.textContent = 'Все материалы';
-  els.viewSubtitle.textContent = `Упорядочено по 24 темам курса | Источник: ${TG_GROUP_NAME}`;
+  els.viewSubtitle.textContent = `Упорядочено по ${TOPIC_RANK.size} темам | Источники: ${TG_GROUP_NAME}, ${ARCHIVE_SOURCE}`;
 }
 
 function renderFileList(docRows) {
@@ -808,7 +895,7 @@ function buildPhotoCard(item, lightboxIndex) {
   }
 
   const srcRow = el('div', 'photo-card__src');
-  srcRow.appendChild(el('span', '', TG_GROUP_NAME));
+  srcRow.appendChild(el('span', '', item.source || TG_GROUP_NAME));
   if (item.sender) srcRow.appendChild(el('span', '', `автор: ${item.sender}`));
   if (item.date) srcRow.appendChild(el('span', 'code', item.date));
   if (item.msgId) {
