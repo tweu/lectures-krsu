@@ -219,6 +219,7 @@ const state = {
   slidePreview: null,
   slideIndex: 0,
   showAllSlides: false,
+  collapsedSubjects: new Set(),
 };
 
 const els = {
@@ -443,6 +444,28 @@ function writeUrlState() {
 
 const VALID_THEMES = ['light', 'sepia', 'dark', 'dim'];
 const THEME_STORAGE_KEY = 'study-hub-theme';
+const COLLAPSED_STORAGE_KEY = 'study-hub-collapsed-subjects';
+
+function loadCollapsedSubjects() {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_STORAGE_KEY);
+    if (raw !== null) {
+      const arr = JSON.parse(raw);
+      return new Set(Array.isArray(arr) ? arr : []);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return new Set(['БД и SQL']);
+}
+
+function saveCollapsedSubjects() {
+  try {
+    localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify([...state.collapsedSubjects]));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function applyTheme(rawTheme) {
   const theme = VALID_THEMES.includes(rawTheme) ? rawTheme : 'light';
@@ -488,12 +511,45 @@ function buildSidebar() {
   els.navCountPrograms.textContent = String(state.items.filter((i) => i.category === 'program').length);
   els.navCountDupes.textContent = String(state.report?.summary?.exactBinaryCopiesRemoved || 0);
 
+  state.collapsedSubjects = loadCollapsedSubjects();
+  if (state.subject !== 'all' && state.topic !== 'all') {
+    state.collapsedSubjects.delete(state.subject);
+  }
+
   const frag = document.createDocumentFragment();
   for (const group of SUBJECT_GROUPS) {
     const subItems = state.items.filter((it) => it.subject === group.subject);
     if (!subItems.length) continue;
 
     const sec = el('div', 'nav-group');
+    const isCollapsible = group.topics.length > 1;
+    const isCollapsed = isCollapsible && state.collapsedSubjects.has(group.subject);
+    if (isCollapsed) sec.classList.add('is-collapsed');
+
+    const headRow = el('div', 'nav-group__head');
+    if (isCollapsible) {
+      const toggleBtn = el('button', 'nav-group__toggle', isCollapsed ? '▸' : '▾');
+      toggleBtn.type = 'button';
+      toggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      toggleBtn.setAttribute('aria-label', `${isCollapsed ? 'Развернуть' : 'Свернуть'} ${group.subject}`);
+      toggleBtn.title = isCollapsed ? 'Развернуть темы' : 'Свернуть темы';
+      toggleBtn.addEventListener('click', () => {
+        const nextCollapsed = !sec.classList.contains('is-collapsed');
+        sec.classList.toggle('is-collapsed', nextCollapsed);
+        if (nextCollapsed) {
+          state.collapsedSubjects.add(group.subject);
+        } else {
+          state.collapsedSubjects.delete(group.subject);
+        }
+        toggleBtn.textContent = nextCollapsed ? '▸' : '▾';
+        toggleBtn.setAttribute('aria-expanded', nextCollapsed ? 'false' : 'true');
+        toggleBtn.setAttribute('aria-label', `${nextCollapsed ? 'Развернуть' : 'Свернуть'} ${group.subject}`);
+        toggleBtn.title = nextCollapsed ? 'Развернуть темы' : 'Свернуть темы';
+        saveCollapsedSubjects();
+      });
+      headRow.appendChild(toggleBtn);
+    }
+
     const headBtn = el('button', 'nav-group__title');
     headBtn.type = 'button';
     headBtn.dataset.subject = group.subject;
@@ -509,8 +565,10 @@ function buildSidebar() {
       closeSidebar();
       render();
     });
-    sec.appendChild(headBtn);
+    headRow.appendChild(headBtn);
+    sec.appendChild(headRow);
 
+    const itemsWrap = el('div', 'nav-group__items');
     const seenTopics = new Set();
     for (const tDef of group.topics) {
       const count = subItems.filter((it) => (it.topics || []).includes(tDef.topic)).length;
@@ -531,7 +589,7 @@ function buildSidebar() {
         closeSidebar();
         render();
       });
-      sec.appendChild(btn);
+      itemsWrap.appendChild(btn);
     }
 
     const extraTopics = [...new Set(subItems.flatMap((it) => it.topics || []))].filter((t) => !seenTopics.has(t));
@@ -550,9 +608,10 @@ function buildSidebar() {
         closeSidebar();
         render();
       });
-      sec.appendChild(btn);
+      itemsWrap.appendChild(btn);
     }
 
+    sec.appendChild(itemsWrap);
     frag.appendChild(sec);
   }
   els.navSubjects.replaceChildren(frag);

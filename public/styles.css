@@ -214,11 +214,51 @@ video {
   gap: 4px;
 }
 
+.nav-group__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-group__toggle {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.nav-group__toggle:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.nav-group__items {
+  display: grid;
+  gap: 4px;
+}
+
+.nav-group.is-collapsed .nav-group__items {
+  display: none;
+}
+
 .nav-group__title {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 6px 8px;
   border: 0;
   border-radius: var(--radius-sm);
